@@ -1,6 +1,6 @@
 ---
 name: gpu-run
-description: Run and watch a long GPU job without wasting turns, money or results - on the local machine, on Kaggle (scripts included - pack, push with retries, wait without polling, download), on Colab, or on a rented cloud machine. Use when starting a job that will take more than a few minutes, when a run is already in progress and needs to be waited on or checked, or when the local machine is busy or too small.
+description: Run and watch a long GPU job without wasting turns, money or results - on the local machine, on Kaggle (scripts included - pack, push with retries, wait without polling, download), on Colab, or on a rented cloud machine. Use when starting a job that will take more than a few minutes, when a run is already in progress and needs to be waited on or checked, when the scripts for a remote machine or a new inference-server stack are being prepared, or when the local machine is busy or too small.
 ---
 
 # Running a long GPU job and waiting for it
@@ -21,13 +21,22 @@ Start one waiting command in the background and let it tell you when the run end
 
 1. **Say what it will cost and get a go-ahead.** For a paid run, tell the user the estimated cost, the budget left, and the finish time, and wait for their yes. For a free run, still give the finish time. Afterwards, report the real time (and cost) next to the estimate.
 2. **Measure the speed on a pilot first** when the job is new or its environment changed: the same job with a few items and a short deadline. Read its log, work out the time per item, and only then start the full run. If the full run would take far longer than planned, fix that first (batching, missing fast kernels or wheels).
+   - On an inference server, the number of requests that fit at once is the KV cache size divided by the tokens one active request holds. Measure both on the pilot, then choose the parallelism and the number of runs. A plan of 16 at once fit only 8, and the run took more than twice as long as planned.
 3. **Make the first minute fail fast.** At start the job should import everything, print the GPU, the library versions and the numbers that prove the setup is right (for example the trainable parameter count, or which layers an adapter attached to), and exit with an error if they are wrong. If the job has several stages, run each stage on the pilot, not only the first.
    - Use absolute paths, and check at start that every input file is there (a forgotten test file once had to be rebuilt on the cloud machine).
    - If loading a model or an adapter fails, stop. A job that went on with the base model measured the wrong model, and the result was lost.
-4. **Plan for being stopped.** Write results line by line (one JSON line per finished item) and support resuming. On resume, skip a last line that does not parse; a killed job can leave one half-written. Handle SIGTERM by finishing the current item and exiting.
-5. **Resume only under the same conditions.** When the model, settings or code change, write to a new output file. Resuming into an old file mixes results from different conditions without any error.
-6. **Check local disk space** before downloading outputs. A full disk breaks downloads and state files in ways that look like other errors.
-7. **If the job trains on generated or graded data, or produces an eval number**, run `signal-check` first. Whether the run is worth paying for at all is `design-check`.
+4. **Test the scripts on your own machine before the remote one.** Put fake versions of the external commands (`gcloud`, `docker`, `curl`, `sleep`) first on `PATH`, start a fake model server, and run every script end to end. Each bug found on the remote machine costs a machine start and a wait. In one project, 11 of 21 problems were the agent's own script bugs, and all of them could have been reproduced locally.
+   - After a fix, rerun every kind of input, not only the kind that broke. A fix for one build backend broke the other, and that was found only on the GPU machine.
+   - Traps seen: a script passed as `bash -c "<json string>"` (newlines arrive as `\n` and `$(...)` expands on the host; write the script to a file and run the file); `sudo cmd > file` (the redirect runs without sudo; use `| sudo tee file`); a flag that does not exist (`docker commit -q`); a missing execute bit; overlapping `tar` patterns (GNU tar stores the duplicate as a hard link to itself, which macOS `bsdtar` refuses to extract).
+5. **On a new stack, check the live server before the pilot.** A development build of the server, a new model architecture or a client pinned to an old version can disagree with each other without an error. Spend five minutes sending real requests and checking what arrived:
+   - settings take effect through the endpoint the run uses (a helper endpoint ignored `reasoning_effort`, so the check itself gave the wrong answer);
+   - earlier turns, reasoning included, go back under the field name the server reads (the client sent `reasoning_content`, the server read `reasoning`, every past reasoning turn was dropped, and a 45-minute pilot was lost);
+   - tool calls are parsed, not left as text;
+   - the KV cache fits the planned parallelism, and the server's defaults fit the model (a default of 1024 concurrent sequences exceeded the model's 588 state slots, and the server did not start).
+6. **Plan for being stopped.** Write results line by line (one JSON line per finished item) and support resuming. On resume, skip a last line that does not parse; a killed job can leave one half-written. Handle SIGTERM by finishing the current item and exiting.
+7. **Resume only under the same conditions.** When the model, settings or code change, write to a new output file. Resuming into an old file mixes results from different conditions without any error.
+8. **Check local disk space** before downloading outputs. A full disk breaks downloads and state files in ways that look like other errors.
+9. **If the job trains on generated or graded data, or produces an eval number**, run `signal-check` first. Whether the run is worth paying for at all is `design-check`.
 
 ## When to check
 
@@ -52,6 +61,7 @@ Give every watcher a deadline, after which it reports even if nothing happened.
 - **`pkill -f` and `pgrep -f` match their own command line, and your job's.** A stop command whose pattern also matched the training job killed the training right after it started. A "start it if it is not running" check found itself and never started anything. Use the PID you started (`$!`, or a PID file), exclude the checking process and its parents, and print what was matched before killing it.
 - **Watch the right process.** In `python job.py | grep x &`, `$!` is the `grep`, not the job. When a watcher starts, print the command line of the PID it watches.
 - **Test the parser of what the watcher reads.** A watcher that read the header line of `top` as data decided the machine was busy and did not start the job for 6 hours. When a watcher starts, print the value it parsed.
+- **Tell "I cannot reach it" from "it is gone".** When your own network drops, every status call fails. Treat a machine as gone only on the provider's explicit not-found answer, and otherwise wait. A watcher that took any failure as "gone" would have created a second machine during a nightly network outage.
 - **Never edit a shell script while it runs.** Bash reads the file as it goes, so the running job changes too. Copy it to a new file instead. In one case this made a success look like a failure, and a cloud machine was left running.
 
 ## On Kaggle (scripts included)
@@ -86,7 +96,7 @@ Known traps:
 ## On a rented cloud machine
 
 - **Get the go-ahead on cost first** (see "Before you start"), including what happens if the run takes twice as long.
-- **Expect interruption** on spot or preemptible machines: save checkpoints and resume from them.
+- **Expect interruption** on spot or preemptible machines: save checkpoints and resume from them. Have the watcher that recreates the machine and resumes ready before the first launch; the first spot GPU in one project was taken back after about 10 minutes, before that watcher existed.
 - **Check at start that everything the job needs was shipped**, before the expensive part begins.
 - **Release the machine when the run ends, and confirm it is gone.** A machine left running keeps billing; in one case a misread result left one running.
 

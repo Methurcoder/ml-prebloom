@@ -19,9 +19,9 @@ Whether the experiment is worth running at all (the strongest baseline, fair com
 
 A grader is any code that decides pass/fail or gives a score: validators, regex filters, language detectors, reward functions.
 
-- **Known-bad inputs must fail.** Make a few broken examples on purpose (truncated output, malformed patch, wrong format) and confirm each is rejected. A grader that only checks whether markers are present (`---`, `+++`, `@@`) passes broken output.
+- **Known-bad inputs must fail.** Make a few broken examples on purpose (truncated output, malformed patch, wrong format) and confirm each is rejected. A grader that only checks whether markers are present (`---`, `+++`, `@@`) passes broken output. Count a failure only when the item ran and failed for the expected reason: a grader error is not an expected failure. A do-nothing run that crashed the grader once counted as "failed as expected".
 - **Known-good inputs must pass.** Run the grader on reference answers. They should pass nearly 100%. Every rejection of a reference answer is a grader bug until shown otherwise. Blocklists and regexes are the usual source: a pattern meant for one language can match correct text in another.
-- **Send the reference answers through the whole pipeline, not only the grader.** Start from the raw data and run every step the candidates go through (cleaning, redaction, parsing, the grader), then count how many reference answers still pass. Steps before the grader break answers too: a redaction regex took `+@app.function(...)` in a Python patch for an e-mail address and destroyed the line, and a `.strip()` on the extracted patch removed its last context line. 23 unit tests passed; 14 of 115 reference answers failed.
+- **Send the reference answers through the whole pipeline, not only the grader.** Start from the raw data and run every step the candidates go through (cleaning, redaction, parsing, the grader), then count how many reference answers still pass. Steps before the grader break answers too: a redaction regex took `+@app.function(...)` in a Python patch for an e-mail address and destroyed the line, and a `.strip()` on the extracted patch removed its last context line. 23 unit tests passed; 14 of 115 reference answers failed. Run them under the grading conditions too (the same container, and no network if grading has none): reference patches checked with the network on failed hidden tests offline.
 - **Use the real consumer when there is one.** If the output is a patch, check it with `git apply --check`; code, with the compiler or parser; JSON, with the parser. Prefer that to re-implementing the rules.
 - **Print why each item was rejected**, as counts per reason, and read a sample of each reason.
 - **Read the spec of a standard grader before using it.** One widely used code-benchmark grader also counted code found inside an unclosed thinking block as the answer: a 9B model scored 87 that way and 69 counted strictly. Report the strict score next to the standard one.
@@ -66,7 +66,7 @@ When you ban, penalize or filter something in the output (banned tokens, a logit
 
 ### 7. Same format at generation, training and evaluation
 
-Render one example the way each stage sees it (the exact token string after the chat template, including any empty think block) and compare the strings. A rollout made with the chat template and a trainer fed raw text are not the same task.
+Render one example the way each stage sees it (the exact token string after the chat template, including any empty think block) and compare the strings. A rollout made with the chat template and a trainer fed raw text are not the same task. With an agent harness, also check that earlier turns reach the server as they were sent (a field-name mismatch dropped every past reasoning turn without an error); `gpu-run` has a live check for this.
 
 ### 8. Keep eval questions out of training data
 
