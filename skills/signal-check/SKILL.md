@@ -1,6 +1,6 @@
 ---
 name: signal-check
-description: Check a grader, reward function, preference pairs or eval setup for silent bugs and distortions before spending GPU time on it. Use before training on generated or graded data (SFT, DPO/SimPO/CPO, GRPO and other RL), before reporting an eval number or comparing two models, and whenever a grader, validator, filter or reward function has just been written or changed.
+description: Check a grader, reward function, preference pairs or eval setup for silent bugs and distortions before spending GPU time on it. Use before training on generated or graded data (SFT, DPO/SimPO/CPO, GRPO and other RL), before reporting an eval number or comparing two models, and whenever a grader, validator, filter or reward function has just been written or changed, or a ban, penalty or logit bias has been put on the output.
 ---
 
 # Checking the training signal before it is used
@@ -47,7 +47,16 @@ If most attempts are rejected for format (too many lines, wrong command, broken 
 - Prefer output formats the model cannot get wrong in counted details. For example, let it write search/replace blocks and build the unified diff with code, or recompute hunk headers, instead of asking for exact `@@ -a,b +c,d @@` counts.
 - If a format rule is essential, put it where the model will see it (top of the prompt, and in the error message on rejection).
 
-### 5. Check preference pairs before training on them
+### 5. A behavior you suppress is no longer evidence
+
+When you ban, penalize or filter something in the output (banned tokens, a logit bias, a reward penalty, a blocklist filter), the model often keeps the intent and moves it elsewhere. In one test, banning the Japanese particle 「の」 made the model write the Korean particle 「의」, which does the same job.
+
+- **Do not report the suppressed count as the result.** Counting banned tokens after banning them gives 0 by construction. It shows that the mechanism works, nothing more.
+- **Count where it went, with a measure that does not use the ban list.** Define the measure by what is allowed (for example, every character outside the target language's scripts and punctuation), not by what was banned. Adding each new escape route to the list one at a time never ends.
+- **Check that the task did not get worse.** Report the task score with and without the suppression, and read outputs for the same prompts side by side.
+- Decide these measures before the run, together with the suppression.
+
+### 6. Check preference pairs before training on them
 
 - **Check that `chosen` is really better.** Run an independent check (the real consumer from check 1) on both sides. Count pairs where `rejected` passes and `chosen` fails: this is the inversion rate, and it should be near zero. Two grader bugs together (broken output passing, good output blocked) produce exactly this inversion.
 - **Report where the pairs came from**, as counts per source. Fallback or synthetic pairs (templated text, gold answers against truncated outputs) must stay a small minority, and should be off by default. If too few real pairs survive, stop and fix the generation; do not pad with fallback pairs. Padding teaches the template's style and "short beats truncated".
@@ -55,19 +64,19 @@ If most attempts are rejected for format (too many lines, wrong command, broken 
 - **Check the set, not only each pair, and enforce it in the training entry.** Before loading any training library, count real pairs, distinct tasks, the largest share from one task, and the fallback share of the final dataset; exit with every problem printed if any is off. Fix the limits before the run. Per-sample tests can all pass while the set is 5 pairs from one task. Example with tests: `examples/pair_gate.py`.
 - **Read ten pairs yourself** before training.
 
-### 6. Same format at generation, training and evaluation
+### 7. Same format at generation, training and evaluation
 
 Render one example the way each stage sees it (the exact token string after the chat template, including any empty think block) and compare the strings. A rollout made with the chat template and a trainer fed raw text are not the same task.
 
-### 7. Keep eval questions out of training data
+### 8. Keep eval questions out of training data
 
 Remove training items that overlap the eval set (for example, shared word 13-grams after removing shared prompt templates), and print how many were removed.
 
-### 8. Do not mix runs
+### 9. Do not mix runs
 
 Write each condition (model, settings, code version) to its own output file. A `--resume` flag left on an eval step mixes old and new results without an error.
 
-### 9. Say what the grader does not check
+### 10. Say what the grader does not check
 
 If the real check cannot run where training runs (for example, a private codebase kept off the cloud), write down what the score does not cover, and keep a small real check locally to run on samples.
 
@@ -81,4 +90,4 @@ Some bugs leave the run looking normal. Print the numbers that would reveal them
 
 ## Before you report
 
-State, next to the number: the token limit and truncation rate, the grader's pass rate on reference answers, the inversion rate (for pairs), what the grader does not check, and the before/after comparison it comes from.
+State, next to the number: the token limit and truncation rate, the grader's pass rate on reference answers, the inversion rate (for pairs), a measure that does not use the ban list (for any suppression), what the grader does not check, and the before/after comparison it comes from.
