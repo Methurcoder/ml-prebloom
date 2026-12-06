@@ -1,6 +1,6 @@
 {
   "name": "ml-prebloom",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Three checks for AI research run by coding agents, distilled from real failures: is the experiment worth running (design-check), is it learning and measuring the right thing (signal-check), and are the GPUs run well (gpu-run).",
   "author": {
     "name": "Methurcoder",
