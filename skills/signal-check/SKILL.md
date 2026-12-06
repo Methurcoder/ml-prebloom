@@ -21,6 +21,7 @@ A grader is any code that decides pass/fail or gives a score: validators, regex 
 
 - **Known-bad inputs must fail.** Make a few broken examples on purpose (truncated output, malformed patch, wrong format) and confirm each is rejected. A grader that only checks whether markers are present (`---`, `+++`, `@@`) passes broken output.
 - **Known-good inputs must pass.** Run the grader on reference answers. They should pass nearly 100%. Every rejection of a reference answer is a grader bug until shown otherwise. Blocklists and regexes are the usual source: a pattern meant for one language can match correct text in another.
+- **Send the reference answers through the whole pipeline, not only the grader.** Start from the raw data and run every step the candidates go through (cleaning, redaction, parsing, the grader), then count how many reference answers still pass. Steps before the grader break answers too: a redaction regex took `+@app.function(...)` in a Python patch for an e-mail address and destroyed the line, and a `.strip()` on the extracted patch removed its last context line. 23 unit tests passed; 14 of 115 reference answers failed.
 - **Use the real consumer when there is one.** If the output is a patch, check it with `git apply --check`; code, with the compiler or parser; JSON, with the parser. Prefer that to re-implementing the rules.
 - **Print why each item was rejected**, as counts per reason, and read a sample of each reason.
 - **Read the spec of a standard grader before using it.** One widely used code-benchmark grader also counted code found inside an unclosed thinking block as the answer: a 9B model scored 87 that way and 69 counted strictly. Report the strict score next to the standard one.
@@ -29,13 +30,13 @@ A grader is any code that decides pass/fail or gives a score: validators, regex 
 
 If fixing a grader moves the pass rate sharply (for example from 106 of 112 valid to 13 of 112), every pair, score and baseline produced with the old grader is wrong. Re-grade the saved outputs with the new grader (cheap and correct), then rebuild the pairs from scratch. Do not patch old pairs or old scores by hand.
 
-### 3. Report the truncation rate with every score
+### 3. Check truncation on both sides, and report it with every score
 
 For each run, count how many outputs hit the token limit (`finish_reason == "length"`) and how many lack a required part. If more than a few percent are truncated, the score measures "fits in the budget", not quality. (When the budget is what the experiment studies, such as short thinking, report accuracy at each budget as a curve instead.)
 
 - Save the finish reason and the token count with every output. Without them, truncation can only be estimated afterwards.
 - After any change made for speed (a lower token limit, skipped thinking), read a sample of the new outputs before reading the next score.
-
+- **Inputs are cut too.** Measure the prompt lengths in tokens, with the chat template applied, against the trainer's prompt limit (`max_prompt_length` and similar), and the reference answers' lengths against the generation limit. A prompt over the limit is cut without an error, at the start or the end depending on the trainer's setting: the task or the output-format instructions disappear. Check which side yours cuts. In one pipeline the median prompt was about 12,000 characters against a 1,920-token prompt limit.
 - The baseline and the trained model must use the same limit, and the limit is part of the reported number.
 - A model that thinks longer is hit harder by a limit. A comparison between two models can flip because of the limit alone.
 
