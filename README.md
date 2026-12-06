@@ -2,7 +2,7 @@
 
 **AI の研究をコーディングエージェントに任せるときの、3 つの点検。**
 
-Claude Code などのエージェントに実験を組ませて回させると、エラーは 1 つも出ないのに、お金と時間だけが消えていくことがあります。
+Claude Code や Codex、Antigravity などのエージェントに実験を組ませて回させると、エラーは 1 つも出ないのに、お金と時間だけが消えていくことがあります。
 比べる相手が一番弱いやり方だった。採点が壊れたものを通していた。GPU の仕事が 7 時間遅いまま誰も気づかなかった。
 Prebloom は、作者がエージェントと 1 か月あまり研究を進めるなかで、実際に起きた失敗から作ったスキル集です。実が結ぶ（お金をかける）前に、花の段階で点検します。
 
@@ -21,7 +21,9 @@ Prebloom は、作者がエージェントと 1 か月あまり研究を進め�
 
 ## 入れ方
 
-Claude Code で、このリポジトリをマーケットプレイスとして足してから入れます。
+Claude Code、Codex、Antigravity で使えます。中身（`skills/` の 3 つのスキル）はどれも同じです。
+
+### Claude Code
 
 ```bash
 claude plugin marketplace add Methurcoder/ml-prebloom
@@ -31,7 +33,37 @@ claude plugin marketplace add Methurcoder/ml-prebloom
 claude plugin install ml-prebloom@prebloom
 ```
 
-スキルは `/ml-prebloom:design-check` のように、プラグインの名前つきで呼ばれます。
+スキルは `/ml-prebloom:design-check` のように、プラグインの名前つきで呼べます。
+
+### Codex
+
+```bash
+codex plugin marketplace add Methurcoder/ml-prebloom
+```
+
+```bash
+codex plugin add ml-prebloom@prebloom
+```
+
+スキルは `$ml-prebloom:design-check` のように呼べます。作業の内容に合えば、呼ばなくても使われます。
+
+### Antigravity
+
+リポジトリを手元に置いてから、プラグインとして入れます。
+
+```bash
+git clone https://github.com/Methurcoder/ml-prebloom.git
+```
+
+```bash
+agy plugin install ml-prebloom
+```
+
+作業の内容に合えば自動で使われます。名前で呼ぶこともできます。
+
+### そのほかのエージェント
+
+`SKILL.md` の形式に対応したエージェントなら、`skills/` の中の 3 つのフォルダを、プロジェクトの `.agents/skills/` に置けば読まれます（Codex と Antigravity もここを読みます）。
 
 `gpu-run` の Kaggle のスクリプトを使うには、Kaggle CLI とその認証（`~/.kaggle/`）が要ります。
 
@@ -40,6 +72,7 @@ claude plugin install ml-prebloom@prebloom
 - 失敗の実例は、作者の実験のログと記録から書いています。数字はそのときのものです。
 - `gpu-run` のスクリプトは、Kaggle CLI 2.2.5 で試しています。試していないことは、`gpu-run` の README の「まだ確かめていないこと」に分けて書いています。
 - Colab の部分は、作者の経験からの心得で、付属のスクリプトはありません。
+- 入れ方は、Claude Code 2.1.284、Codex CLI 0.170.0、Antigravity CLI 1.5.12 で、手元から入れて 3 つのスキルが読み込まれることを確かめています。GitHub から入れる手順は、公開後に確かめます。
 
 ## 作者
 

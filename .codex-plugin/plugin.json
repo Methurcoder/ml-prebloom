@@ -1,0 +1,29 @@
+{
+  "name": "ml-prebloom",
+  "version": "0.1.0",
+  "description": "Three checks for AI research run by coding agents, distilled from real failures: is the experiment worth running (design-check), is it learning and measuring the right thing (signal-check), and are the GPUs run well (gpu-run).",
+  "author": {
+    "name": "Methurcoder",
+    "url": "https://github.com/Methurcoder"
+  },
+  "homepage": "https://github.com/Methurcoder/ml-prebloom",
+  "repository": "https://github.com/Methurcoder/ml-prebloom",
+  "license": "MIT",
+  "keywords": [
+    "machine-learning",
+    "research",
+    "experiments",
+    "evaluation",
+    "rl",
+    "kaggle",
+    "colab",
+    "gpu"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Prebloom",
+    "shortDescription": "Three checks for AI research run by coding agents",
+    "developerName": "Methurcoder",
+    "category": "Developer Tools"
+  }
+}
