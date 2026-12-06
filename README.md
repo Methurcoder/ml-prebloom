@@ -67,13 +67,53 @@ agy plugin install ml-prebloom
 
 `gpu-run` の Kaggle のスクリプトを使うには、Kaggle CLI とその認証（`~/.kaggle/`）が要ります。
 
+## 更新のしかた
+
+いまの版は、各ツールのプラグインの一覧で確かめられます（`claude plugin list`、`codex plugin list`、`agy plugin list`）。
+
+### Claude Code
+
+```bash
+claude plugin marketplace update prebloom
+```
+
+```bash
+claude plugin update ml-prebloom@prebloom
+```
+
+新しい版は、Claude Code を起動し直すと使われます。
+
+### Codex
+
+```bash
+codex plugin marketplace upgrade prebloom
+```
+
+入れてあるプラグインも、これで新しい版になります。
+
+### Antigravity
+
+入れたときに使ったリポジトリを最新にしてから、もう一度入れます（前の版は置き換えられます）。
+
+```bash
+git -C ml-prebloom pull
+```
+
+```bash
+agy plugin install ml-prebloom
+```
+
+### そのほかのエージェント
+
+`.agents/skills/` に置いた 3 つのフォルダを、新しいものに置き換えます。
+
 ## 中身の確かさ
 
 - 実際のパイプラインに使った結果（何件見つかり、何件が実バグだったか）は [results.md](results.md) にあります。
 - 失敗の実例は、作者の実験のログと記録から書いています。数字はそのときのものです。
 - `gpu-run` のスクリプトは、Kaggle CLI 2.2.5 で試しています。試していないことは、`gpu-run` の README の「まだ確かめていないこと」に分けて書いています。
 - Colab の部分は、作者の経験からの心得で、付属のスクリプトはありません。
-- 入れ方は、Claude Code 2.1.284、Codex CLI 0.170.0、Antigravity CLI 1.5.12 で、上の手順どおり GitHub から入れて 3 つのスキルが読み込まれることを確かめています。
+- 入れ方は、Claude Code 2.1.284、Codex CLI 0.170.0、Antigravity CLI 1.5.12 で、上の手順どおり GitHub から入れて 3 つのスキルが読み込まれることを確かめています。Codex と Antigravity の更新は、0.1.1 を入れてから 0.1.2 に上げて確かめました。
 
 ## 作者
 
