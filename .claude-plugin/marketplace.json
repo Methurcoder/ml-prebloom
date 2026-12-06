@@ -1,0 +1,12 @@
+{
+  "name": "prebloom",
+  "description": "Prebloom: checks for AI research run by coding agents",
+  "owner": { "name": "Methurcoder" },
+  "plugins": [
+    {
+      "name": "ml-prebloom",
+      "source": "./",
+      "description": "Three checks for AI research run by coding agents: design-check, signal-check, gpu-run"
+    }
+  ]
+}
