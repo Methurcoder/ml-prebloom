@@ -72,7 +72,7 @@ agy plugin install ml-prebloom
 - 失敗の実例は、作者の実験のログと記録から書いています。数字はそのときのものです。
 - `gpu-run` のスクリプトは、Kaggle CLI 2.2.5 で試しています。試していないことは、`gpu-run` の README の「まだ確かめていないこと」に分けて書いています。
 - Colab の部分は、作者の経験からの心得で、付属のスクリプトはありません。
-- 入れ方は、Claude Code 2.1.284、Codex CLI 0.170.0、Antigravity CLI 1.5.12 で、手元から入れて 3 つのスキルが読み込まれることを確かめています。GitHub から入れる手順は、公開後に確かめます。
+- 入れ方は、Claude Code 2.1.284、Codex CLI 0.170.0、Antigravity CLI 1.5.12 で、上の手順どおり GitHub から入れて 3 つのスキルが読み込まれることを確かめています。
 
 ## 作者
 
