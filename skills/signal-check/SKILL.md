@@ -70,7 +70,14 @@ Render one example the way each stage sees it (the exact token string after the 
 
 ### 8. Keep eval questions out of training data
 
-Remove training items that overlap the eval set (for example, shared word 13-grams after removing shared prompt templates), and print how many were removed.
+Text matching finds only copies. In one pipeline, 33 of 97 training tasks touched the same file of the same repository as an eval task, and a word 13-gram count of the overlap came out as 11 or 45 depending on how it was counted.
+
+- **Give every item an ID and a group when the data is made, and split by group.** The group is the unit that must stay on one side: the repository and file, the source document, the template, the author. A split made one item at a time puts near-copies on both sides.
+- **Enforce it in the training entry, and test it.** Before loading any training library, refuse to start if an ID, a normalized text (prompt or answer) or a group appears on both sides, and print each hit. An empty or missing eval set must stop the run too, because every overlap check passes against nothing. Example with tests: `examples/split_gate.py`.
+- **Then also match text,** for copies that came in from elsewhere (for example shared word 13-grams after removing shared prompt templates). Fix the method before you count, and report the method with the count of items removed.
+- **Paraphrases pass text matching.** Groups catch most of them; for the rest, compare a sample of the nearest training items by embedding or by eye.
+- **A public benchmark may already be in the base model.** Give it the start of a problem and see whether it completes the problem text or the answer. Prefer tasks made after the model's training data.
+- **Generated data leaks too.** A model or agent that writes training data must not be able to read the eval items or their answers.
 
 ### 9. Do not mix runs
 
