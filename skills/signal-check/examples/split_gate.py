@@ -9,6 +9,10 @@ must stay on one side (for example the repository and file, the source document,
 The training entry refuses to start if an ID, a normalized text or a group is on both sides, or if the
 eval set is missing, and it does so before loading any heavy library. The tests prove each case.
 
+Counts and hashes hide which data overlaps. To understand the data, or to decide what to move, do not
+stop at the gate's verdict: print the full list of pairs (train item, eval item, what matched, group)
+with `overlaps()` and read it.
+
 Run the tests: python -m unittest split_gate.py
 """
 
@@ -42,17 +46,39 @@ def check_split(train: list[dict], evals: list[dict]) -> list[str]:
         if bad:
             problems.append(f"{len(bad)} {name} rows lack an id, group or prompt (rows {bad[:5]})")
 
-    def shared(key) -> list:
-        seen = {k for r in evals for k in key(r)}
-        return [r.get("id") for r in train if seen & key(r)]
-
-    for label, key in (("ids", lambda r: {r.get("id")} - {None, ""}),
-                       ("texts (after whitespace normalization)", text_keys),
-                       ("groups", lambda r: {r.get("group")} - {None, ""})):
-        hits = shared(key)
+    rows = overlaps(train, evals)
+    for by in KEYS:
+        hits = sorted({r["train"] for r in rows if r["by"] == by})
         if hits:
-            problems.append(f"{len(hits)} train items share {label} with eval: {hits[:5]}")
+            problems.append(f"{len(hits)} train items share {by} with eval: {hits[:5]}")
     return problems
+
+
+KEYS = {
+    "id": lambda r: {r.get("id")} - {None, ""},
+    "text": text_keys,  # prompt or answer, after whitespace normalization
+    "group": lambda r: {r.get("group")} - {None, ""},
+}
+
+
+def overlaps(train: list[dict], evals: list[dict]) -> list[dict]:
+    """Every (train item, eval item) pair that is on both sides, with what matched. Read this, not only counts."""
+    rows = []
+    for by, key in KEYS.items():
+        index: dict[str, list[dict]] = {}
+        for e in evals:
+            for k in key(e):
+                index.setdefault(k, []).append(e)
+        for t in train:
+            for e in {id(e): e for k in key(t) for e in index.get(k, [])}.values():
+                rows.append({"train": t.get("id"), "eval": e.get("id"), "by": by,
+                             "train_group": t.get("group"), "eval_group": e.get("group")})
+    return rows
+
+
+def format_overlaps(rows: list[dict]) -> str:
+    return "\n".join(f"  {r['train']}  <->  {r['eval']}   by {r['by']:<5}  {r['train_group']}  |  {r['eval_group']}"
+                     for r in rows)
 
 
 def train_main(train: list[dict], evals: list[dict]) -> None:
@@ -61,6 +87,10 @@ def train_main(train: list[dict], evals: list[dict]) -> None:
     problems = check_split(train, evals)
     if problems:
         print("stopped before training:", *problems, sep="\n  ", file=sys.stderr)
+        rows = overlaps(train, evals)
+        if rows:  # the whole list, so the overlapping data can be read by name
+            print("every overlap (train <-> eval, what matched, groups):", format_overlaps(rows),
+                  sep="\n", file=sys.stderr)
         raise SystemExit(2)
     import torch  # noqa: F401  (heavy imports only after the check)
 
@@ -82,17 +112,24 @@ class TestSplit(unittest.TestCase):
 
     def test_whitespace_only_difference_is_rejected(self):
         copy = item(12, "repo-f:new.py", "fix   bug\n1")  # same as task-1's prompt, reformatted
-        self.assertIn("texts", check_split(TRAIN, EVAL + [copy])[0])
+        self.assertIn("share text", check_split(TRAIN, EVAL + [copy])[0])
 
     def test_eval_answer_reused_in_training_is_rejected(self):
         train = TRAIN + [item(4, "repo-g:q.py", "unrelated", answer="return a + b")]
         evals = EVAL + [item(13, "repo-h:r.py", "other", answer="return a + b")]
-        self.assertIn("texts", check_split(train, evals)[0])
+        self.assertIn("share text", check_split(train, evals)[0])
 
     def test_same_file_with_different_text_is_rejected(self):
         # The 33-of-97 case: no text in common, but the same file of the same repository.
         problems = check_split(TRAIN, EVAL + [item(14, "repo-a:src/x.py", "a new bug in x")])
-        self.assertEqual(problems, ["1 train items share groups with eval: ['task-1']"])
+        self.assertEqual(problems, ["1 train items share group with eval: ['task-1']"])
+
+    def test_overlaps_list_every_pair_by_name(self):
+        evals = EVAL + [item(14, "repo-a:src/x.py", "a new bug in x"), item(15, "repo-a:src/x.py", "another")]
+        rows = overlaps(TRAIN, evals)
+        self.assertEqual([(r["train"], r["eval"], r["by"]) for r in rows],
+                         [("task-1", "task-14", "group"), ("task-1", "task-15", "group")])
+        self.assertIn("task-1  <->  task-14", format_overlaps(rows))
 
     def test_empty_eval_set_does_not_pass(self):
         self.assertTrue(check_split(TRAIN, []))

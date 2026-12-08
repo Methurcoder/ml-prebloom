@@ -74,6 +74,7 @@ Text matching finds only copies. In one pipeline, 33 of 97 training tasks touche
 
 - **Give every item an ID and a group when the data is made, and split by group.** The group is the unit that must stay on one side: the repository and file, the source document, the template, the author. A split made one item at a time puts near-copies on both sides.
 - **Enforce it in the training entry, and test it.** Before loading any training library, refuse to start if an ID, a normalized text (prompt or answer) or a group appears on both sides, and print each hit. An empty or missing eval set must stop the run too, because every overlap check passes against nothing. Example with tests: `examples/split_gate.py`.
+- **To understand the overlap, list it by name; do not stop at the gate.** IDs, hashes and counts hide which data it is. Before deciding what to move or regroup, print every pair (train item, eval item, what matched, both groups) and read it.
 - **Then also match text,** for copies that came in from elsewhere (for example shared word 13-grams after removing shared prompt templates). Fix the method before you count, and report the method with the count of items removed.
 - **Paraphrases pass text matching.** Groups catch most of them; for the rest, compare a sample of the nearest training items by embedding or by eye.
 - **A public benchmark may already be in the base model.** Give it the start of a problem and see whether it completes the problem text or the answer. Prefer tasks made after the model's training data.
