@@ -25,14 +25,19 @@ REQUIRED = ("id", "group", "prompt")
 TEXT_FIELDS = ("prompt", "answer")  # an eval answer reused anywhere in training is a leak too
 
 
-def normalize(text: str) -> str:
-    # Collapse whitespace only. Paraphrases still pass; that is what the groups are for.
-    return " ".join(text.split())
+def field(row: dict, name: str) -> str | None:
+    """The one place that decides what counts as missing: absent, None or blank. Both the
+    required-field check and the overlap keys use it. With two rules, `group: null` passed both:
+    str(None) is "None", not blank, so the first let it through, and the keys dropped it."""
+    value = row.get(name)
+    if value is None:
+        return None
+    value = " ".join(str(value).split())  # collapse whitespace only; paraphrases are for groups
+    return value or None
 
 
 def text_keys(row: dict) -> set[str]:
-    return {hashlib.sha256(normalize(row[f]).encode()).hexdigest()
-            for f in TEXT_FIELDS if str(row.get(f, "")).strip()}
+    return {hashlib.sha256(v.encode()).hexdigest() for f in TEXT_FIELDS if (v := field(row, f))}
 
 
 def check_split(train: list[dict], evals: list[dict]) -> list[str]:
@@ -42,7 +47,7 @@ def check_split(train: list[dict], evals: list[dict]) -> list[str]:
         # An empty eval set makes every overlap check pass. Treat it as a failure, not as "clean".
         problems.append("the eval set is empty: there is nothing to check against")
     for name, rows in (("train", train), ("eval", evals)):
-        bad = [i for i, r in enumerate(rows, 1) if not all(str(r.get(k, "")).strip() for k in REQUIRED)]
+        bad = [i for i, r in enumerate(rows, 1) if not all(field(r, k) for k in REQUIRED)]
         if bad:
             problems.append(f"{len(bad)} {name} rows lack an id, group or prompt (rows {bad[:5]})")
 
@@ -55,9 +60,9 @@ def check_split(train: list[dict], evals: list[dict]) -> list[str]:
 
 
 KEYS = {
-    "id": lambda r: {r.get("id")} - {None, ""},
+    "id": lambda r: {field(r, "id")} - {None},
     "text": text_keys,  # prompt or answer, after whitespace normalization
-    "group": lambda r: {r.get("group")} - {None, ""},
+    "group": lambda r: {field(r, "group")} - {None},
 }
 
 
@@ -136,6 +141,18 @@ class TestSplit(unittest.TestCase):
 
     def test_missing_group_is_reported(self):
         self.assertIn("lack an id, group or prompt", check_split(TRAIN + [item(5, "")], EVAL)[0])
+
+    def test_null_or_blank_fields_are_reported_not_passed(self):
+        # JSON null arrives as None; str(None) is "None", which used to count as filled in.
+        for name in REQUIRED:
+            for empty in (None, "   "):
+                row = {**item(5, "repo-x:w.py"), name: empty}
+                with self.subTest(field=name, value=empty):
+                    self.assertIn("lack an id, group or prompt", check_split(TRAIN + [row], EVAL)[0])
+
+    def test_group_with_stray_spaces_still_matches(self):
+        problems = check_split(TRAIN, EVAL + [item(14, " repo-a:src/x.py ", "a new bug in x")])
+        self.assertEqual(problems, ["1 train items share group with eval: ['task-1']"])
 
     def test_entry_stops_before_heavy_imports(self):
         blocked = dict.fromkeys(("torch", "trl", "transformers"))  # None in sys.modules: importing raises
